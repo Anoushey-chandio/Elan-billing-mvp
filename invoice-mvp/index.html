@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Élan Hand-painted — Invoice Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+        select.product-select {
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' viewBox='0 0 14 14'%3E%3Cpath stroke='%23C28C9F' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m3.5 5.25 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 14px;
+            padding-right: 34px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 5px;
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+            background: #F0E0E5;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px; height: 20px; border-radius: 50%;
+            background: #C28C9F; border: 3px solid #fff;
+            box-shadow: 0 1px 8px rgba(194,140,159,0.35);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+            box-shadow: 0 2px 12px rgba(194,140,159,0.5);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px; height: 20px; border-radius: 50%;
+            background: #C28C9F; border: 3px solid #fff;
+            box-shadow: 0 1px 8px rgba(194,140,159,0.35); cursor: pointer;
+        }
+        input[type="range"]::-moz-range-track {
+            height: 5px; border-radius: 999px; background: #F0E0E5;
+        }
+
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #E0CDD3; border-radius: 999px; }
+
+        .item-enter { animation: slideIn 0.22s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        :focus-visible { outline: 2px solid #C28C9F; outline-offset: 2px; }
+
+        body {
+            background: linear-gradient(165deg, #ffffff 0%, #FAF8F8 35%, #FFF9FA 65%, #ffffff 100%);
+            background-attachment: fixed;
+        }
+
+        .elan-emblem {
+            width: 40px; height: 40px; border-radius: 50%;
+            background: linear-gradient(145deg, #C28C9F 0%, #A87484 100%);
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; box-shadow: 0 2px 10px rgba(194,140,159,0.3);
+            position: relative;
+        }
+        .elan-emblem::before {
+            content: ''; position: absolute; inset: 2.5px;
+            border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35);
+        }
+        .elan-emblem span {
+            font-family: 'Inter', serif; font-weight: 800;
+            font-size: 16px; color: #fff; line-height: 1; letter-spacing: -0.02em;
+        }
+
+        .elan-emblem-sm {
+            width: 30px; height: 30px; border-radius: 50%;
+            background: linear-gradient(145deg, #C28C9F 0%, #A87484 100%);
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; position: relative;
+        }
+        .elan-emblem-sm::before {
+            content: ''; position: absolute; inset: 2px;
+            border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35);
+        }
+        .elan-emblem-sm span {
+            font-family: 'Inter', serif; font-weight: 800;
+            font-size: 12px; color: #fff; line-height: 1;
+        }
+
+        /* ═══════════════════════════════════════════════════
+           NATIVE PRINT ENGINE
+           ═══════════════════════════════════════════════════ */
+        @media print {
+            @page { margin: 0; }
+            .no-print { display: none !important; }
+            body { background: #ffffff !important; margin: 0; padding: 0; }
+            main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+            #invoicePreview {
+                position: static !important; width: 100% !important;
+                padding: 14mm !important; margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+            .invoice-card {
+                box-shadow: none !important; max-width: 100% !important;
+                margin: 0 !important; border: 2.5px solid #C28C9F !important;
+                border-radius: 14px !important;
+            }
+            *, *::before, *::after {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen font-sans text-slate-900 antialiased">
+
+    <!-- ═══ Header ═══ -->
+    <header class="no-print bg-white/80 backdrop-blur-2xl border-b border-[#F3E8EB] sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="elan-emblem" aria-hidden="true"><span>&Eacute;</span></div>
+                <div class="leading-tight">
+                    <h1 class="font-extrabold text-[15px] tracking-tight text-slate-900">&Eacute;LAN HAND-PAINTED</h1>
+                    <p class="text-[10px] text-[#C28C9F] font-medium tracking-wider italic">Where Art Meets Everyday Style</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="headerCurrency" class="text-[11px] text-[#A87484] font-semibold bg-[#FAF8F8] px-3 py-1.5 rounded-full tracking-wide border border-[#F3E8EB]">PKR (Rs.)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══ Main Workspace ═══ -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+
+            <!-- ──── Left Panel ──── -->
+            <section class="no-print w-full lg:w-[44%] space-y-4 custom-scroll" aria-label="Invoice configuration">
+
+                <div class="bg-[#FAF8F8] rounded-2xl border border-[#F3E8EB] p-5">
+                    <h2 class="text-[10px] font-bold text-[#C28C9F] uppercase tracking-[0.18em] mb-3">Currency</h2>
+                    <div class="bg-white/70 rounded-xl p-1 flex border border-[#F3E8EB]">
+                        <button id="btnPKR" onclick="setCurrency('PKR')" class="cur-btn flex-1 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 bg-[#C28C9F] text-white shadow-sm shadow-[#A87484]/20">PKR (Rs.)</button>
+                        <button id="btnUSD" onclick="setCurrency('USD')" class="cur-btn flex-1 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 text-[#C28C9F]">USD ($)</button>
+                    </div>
+                </div>
+
+                <div class="bg-[#FAF8F8] rounded-2xl border border-[#F3E8EB] p-5">
+                    <h2 class="text-[10px] font-bold text-[#C28C9F] uppercase tracking-[0.18em] mb-3">Client Details</h2>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="clientName" class="block text-xs text-slate-500 mb-1.5 font-medium">Client Name</label>
+                            <input id="clientName" type="text" placeholder="e.g. Sara Ahmed"
+                                oninput="state.clientName=this.value; renderPreview()"
+                                class="w-full px-3.5 py-2.5 text-sm border border-[#F3E8EB] rounded-xl bg-white focus:ring-2 focus:ring-[#C28C9F]/20 focus:border-[#C28C9F] outline-none transition-all placeholder:text-[#D4B5BE]" />
+                        </div>
+                        <div>
+                            <label for="clientEmail" class="block text-xs text-slate-500 mb-1.5 font-medium">Client Email</label>
+                            <input id="clientEmail" type="email" placeholder="e.g. sara@example.com"
+                                oninput="state.clientEmail=this.value; renderPreview()"
+                                class="w-full px-3.5 py-2.5 text-sm border border-[#F3E8EB] rounded-xl bg-white focus:ring-2 focus:ring-[#C28C9F]/20 focus:border-[#C28C9F] outline-none transition-all placeholder:text-[#D4B5BE]" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-[#FAF8F8] rounded-2xl border border-[#F3E8EB] p-5">
+                    <h2 class="text-[10px] font-bold text-[#C28C9F] uppercase tracking-[0.18em] mb-3">Line Items</h2>
+                    <div class="hidden sm:grid sm:grid-cols-[1fr_5.5rem_5rem_5.5rem_2rem] gap-2 mb-2 px-0.5">
+                        <span class="text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.14em]">Product</span>
+                        <span class="text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.14em] text-center">Qty</span>
+                        <span class="text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.14em] text-right">Price</span>
+                        <span class="text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.14em] text-right">Amount</span>
+                        <span></span>
+                    </div>
+                    <div id="lineItemsContainer" class="space-y-2.5" role="list" aria-label="Line items"></div>
+                    <button onclick="addLineItem()"
+                        class="w-full mt-3 py-2.5 border-2 border-dashed border-[#E0CDD3] rounded-xl text-[#C28C9F]/60 hover:border-[#C28C9F] hover:text-[#A87484] transition-all text-sm font-medium active:scale-[0.99]">
+                        <i class="fas fa-plus mr-1.5 text-[10px]"></i>Add Item
+                    </button>
+                </div>
+
+                <div class="bg-[#FAF8F8] rounded-2xl border border-[#F3E8EB] p-5">
+                    <h2 class="text-[10px] font-bold text-[#C28C9F] uppercase tracking-[0.18em] mb-4">Adjustments</h2>
+                    <div class="space-y-5">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="discountSlider" class="text-sm text-slate-600 font-medium">Discount</label>
+                                <span id="discountValue" class="text-sm font-bold text-[#C28C9F] tabular-nums min-w-[2.5rem] text-right">0%</span>
+                            </div>
+                            <input id="discountSlider" type="range" min="0" max="50" value="0" step="1"
+                                oninput="state.discount=parseFloat(this.value); document.getElementById('discountValue').textContent=this.value+'%'; renderPreview()" class="w-full" />
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="taxSlider" class="text-sm text-slate-600 font-medium">Tax</label>
+                                <span id="taxValue" class="text-sm font-bold text-[#C28C9F] tabular-nums min-w-[2.5rem] text-right">0%</span>
+                            </div>
+                            <input id="taxSlider" type="range" min="0" max="25" value="0" step="0.5"
+                                oninput="state.tax=parseFloat(this.value); document.getElementById('taxValue').textContent=this.value+'%'; renderPreview()" class="w-full" />
+                        </div>
+                    </div>
+                </div>
+                <div class="h-4 lg:hidden"></div>
+            </section>
+
+            <!-- ──── Right Panel ──── -->
+            <aside class="w-full lg:w-[56%] lg:sticky lg:top-20 space-y-4" aria-label="Invoice preview">
+                <div id="invoicePreview"></div>
+
+                <button onclick="printInvoice()"
+                    class="no-print w-full py-3.5 bg-[#C28C9F] hover:bg-[#A87484] text-white text-sm font-semibold rounded-xl transition-all shadow-sm shadow-[#A87484]/20 hover:shadow-md hover:shadow-[#A87484]/30 active:scale-[0.98] flex items-center justify-center gap-2.5">
+                    <i class="fas fa-print text-base"></i>
+                    Print &amp; Export Receipt
+                </button>
+            </aside>
+
+        </div>
+    </main>
+
+    <!-- ═══ Application Logic ═══ -->
+    <script>
+        var catalog = [
+            { id: 'tote-primal',   name: 'Tote Bag - Primal Minimalist',           pkr: 600,  usd: 2.00  },
+            { id: 'tote-artisan',  name: 'Tote Bag - Artisan Medium',              pkr: 900,  usd: 3.00  },
+            { id: 'tote-deluxe',   name: 'Tote Bag - Deluxe Statement',            pkr: 1200, usd: 4.00  },
+            { id: 'boho-gallery',  name: 'Boho Art Canvas - Gallery Basic',        pkr: 1000, usd: 3.30  },
+            { id: 'boho-heritage', name: 'Boho Art Canvas - Heritage Standard',    pkr: 2000, usd: 6.60  },
+            { id: 'boho-master',   name: 'Boho Art Canvas - Masterpiece Signature', pkr: 3000, usd: 10.00 }
+        ];
+
+        /* ── Sequential Serial Counter (localStorage) ── */
+
+        function getInvoiceCounter() {
+            try {
+                var stored = localStorage.getItem('elan_invoice_counter');
+                if (stored !== null) return parseInt(stored, 10) || 0;
+            } catch (e) {}
+            return 0;
+        }
+
+        function incrementInvoiceCounter() {
+            try {
+                var next = getInvoiceCounter() + 1;
+                localStorage.setItem('elan_invoice_counter', String(next));
+                return next;
+            } catch (e) {}
+            return 1;
+        }
+
+        function formatSerial(num) {
+            return 'EH-' + String(num).padStart(4, '0');
+        }
+
+        /* ── State ── */
+
+        var state = {
+            currency: 'PKR',
+            clientName: '',
+            clientEmail: '',
+            invoiceNumber: formatSerial(getInvoiceCounter() + 1),
+            invoiceDate: genDateStr(),
+            lineItems: [{ id: 1, productId: '', quantity: 1 }],
+            discount: 0,
+            tax: 0,
+            nextId: 2
+        };
+
+        /* ── Utilities ── */
+
+        function genDateStr() {
+            return new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function sym() { return state.currency === 'PKR' ? 'Rs.' : '$'; }
+
+        function fmtCur(a) {
+            var s = sym();
+            if (state.currency === 'PKR') return s + ' ' + Math.round(a).toLocaleString('en-PK');
+            return s + a.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function esc(t) {
+            var e = document.createElement('span');
+            e.textContent = t || '';
+            return e.innerHTML;
+        }
+
+        function pPrice(pid) {
+            var p = catalog.find(function (c) { return c.id === pid; });
+            return p ? (state.currency === 'PKR' ? p.pkr : p.usd) : 0;
+        }
+
+        function pName(pid) {
+            var p = catalog.find(function (c) { return c.id === pid; });
+            return p ? p.name : '';
+        }
+
+        /* ── Calculations ── */
+
+        function calcSub() {
+            return state.lineItems.reduce(function (s, i) { return s + (i.quantity * pPrice(i.productId)); }, 0);
+        }
+        function calcDisc() { return calcSub() * (state.discount / 100); }
+        function calcTax()  { return (calcSub() - calcDisc()) * (state.tax / 100); }
+        function calcTotal() { return calcSub() - calcDisc() + calcTax(); }
+
+        /* ── Currency Toggle ── */
+
+        function setCurrency(cur) {
+            if (state.currency === cur) return;
+            state.currency = cur;
+            var onCls  = 'cur-btn flex-1 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 bg-[#C28C9F] text-white shadow-sm shadow-[#A87484]/20';
+            var offCls = 'cur-btn flex-1 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 text-[#C28C9F]';
+            document.getElementById('btnPKR').className = cur === 'PKR' ? onCls : offCls;
+            document.getElementById('btnUSD').className = cur === 'USD' ? onCls : offCls;
+            document.getElementById('headerCurrency').textContent = cur === 'PKR' ? 'PKR (Rs.)' : 'USD ($)';
+            renderLineItems();
+            renderPreview();
+        }
+
+        /* ── Line Item Actions ── */
+
+        function selectProduct(id, pid) {
+            var item = state.lineItems.find(function (i) { return i.id === id; });
+            if (item) { item.productId = pid; renderLineItems(); renderPreview(); }
+        }
+
+        function changeQty(id, delta) {
+            var item = state.lineItems.find(function (i) { return i.id === id; });
+            if (!item) return;
+            var n = item.quantity + delta;
+            if (n < 1) n = 1; if (n > 99) n = 99;
+            item.quantity = n;
+            renderLineItems(); renderPreview();
+        }
+
+        function addLineItem() {
+            state.lineItems.push({ id: state.nextId++, productId: '', quantity: 1 });
+            renderLineItems(); renderPreview();
+            setTimeout(function () {
+                var sels = document.querySelectorAll('#lineItemsContainer .product-select');
+                if (sels.length) sels[sels.length - 1].focus();
+            }, 30);
+        }
+
+        function removeLineItem(id) {
+            if (state.lineItems.length <= 1) return;
+            state.lineItems = state.lineItems.filter(function (i) { return i.id !== id; });
+            renderLineItems(); renderPreview();
+        }
+
+        /* ── Render: Form Line Items ── */
+
+        function renderLineItems() {
+            var box = document.getElementById('lineItemsContainer');
+            var html = '';
+            var canDel = state.lineItems.length > 1;
+
+            state.lineItems.forEach(function (item) {
+                var pr = pPrice(item.productId);
+                var am = item.quantity * pr;
+                var canDec = item.quantity > 1;
+                var canInc = item.quantity < 99;
+
+                var opts = '<option value="" disabled' + (item.productId ? '' : ' selected') + '>Select product\u2026</option>';
+                catalog.forEach(function (p) {
+                    var pp = state.currency === 'PKR' ? p.pkr : p.usd;
+                    var priceStr = state.currency === 'PKR' ? pp.toLocaleString('en-PK') : pp.toFixed(2);
+                    opts += '<option value="' + p.id + '"' + (item.productId === p.id ? ' selected' : '') + '>' + p.name + ' (' + sym() + ' ' + priceStr + ')</option>';
+                });
+
+                var decCls = canDec ? 'text-[#C28C9F] hover:bg-[#F8F2F4] hover:text-[#A87484] active:bg-[#F0E0E5]' : 'text-[#D4B5BE] cursor-not-allowed';
+                var incCls = canInc ? 'text-[#C28C9F] hover:bg-[#F8F2F4] hover:text-[#A87484] active:bg-[#F0E0E5]' : 'text-[#D4B5BE] cursor-not-allowed';
+
+                html += '<div class="item-enter group" data-item-id="' + item.id + '" role="listitem"><div class="flex flex-wrap sm:flex-nowrap gap-2 items-center">'
+                    + '<div class="w-full sm:flex-1 min-w-0"><select onchange="selectProduct(' + item.id + ',this.value)" class="product-select w-full px-3 py-2.5 text-sm border border-[#F3E8EB] rounded-xl bg-white focus:ring-2 focus:ring-[#C28C9F]/20 focus:border-[#C28C9F] outline-none transition-all text-slate-700 cursor-pointer">' + opts + '</select></div>'
+                    + '<div class="flex items-center border border-[#F3E8EB] rounded-xl overflow-hidden bg-white">'
+                    + '<button onclick="changeQty(' + item.id + ',-1)" class="w-8 h-9 flex items-center justify-center transition-colors ' + decCls + '"' + (canDec ? '' : ' disabled') + '><i class="fas fa-minus text-[10px]"></i></button>'
+                    + '<span class="w-9 text-center text-sm font-semibold text-slate-800 tabular-nums select-none">' + item.quantity + '</span>'
+                    + '<button onclick="changeQty(' + item.id + ',1)" class="w-8 h-9 flex items-center justify-center transition-colors ' + incCls + '"' + (canInc ? '' : ' disabled') + '><i class="fas fa-plus text-[10px]"></i></button>'
+                    + '</div>'
+                    + '<div class="w-[5.2rem] px-3 py-2.5 text-sm text-right font-medium ' + (item.productId ? 'text-slate-700' : 'text-[#D4B5BE]') + ' bg-white border border-[#F3E8EB] rounded-xl tabular-nums select-none">' + (item.productId ? fmtCur(pr) : '\u2014') + '</div>'
+                    + '<div class="w-[5.5rem] px-3 py-2.5 text-sm text-right font-bold ' + (item.productId ? 'text-slate-900' : 'text-[#D4B5BE]') + ' bg-white border border-[#F3E8EB] rounded-xl tabular-nums select-none">' + (item.productId ? fmtCur(am) : '\u2014') + '</div>'
+                    + '<button onclick="removeLineItem(' + item.id + ')" class="w-8 h-8 flex items-center justify-center rounded-lg transition-all ' + (canDel ? 'text-[#D4B5BE] hover:text-red-500 hover:bg-red-50 opacity-100 lg:opacity-0 lg:group-hover:opacity-100' : 'invisible pointer-events-none') + '" aria-label="Remove item"' + (canDel ? '' : ' disabled') + '><i class="fas fa-trash-alt text-[11px]"></i></button>'
+                    + '</div></div>';
+            });
+
+            box.innerHTML = html;
+        }
+
+        /* ── Render: Live Invoice Canvas ── */
+
+        function renderPreview() {
+            var s = calcSub(), d = calcDisc(), t = calcTax(), g = calcTotal();
+            var rows = '', hasAny = false;
+
+            state.lineItems.forEach(function (item) {
+                if (!item.productId) return;
+                hasAny = true;
+                var pr = pPrice(item.productId);
+                var lt = item.quantity * pr;
+                rows += '<tr class="border-b border-[#F8F2F4]">'
+                    + '<td class="py-3 pr-3 text-[13px] text-slate-700 leading-snug">' + esc(pName(item.productId)) + '</td>'
+                    + '<td class="py-3 pr-3 text-[13px] text-slate-500 text-center tabular-nums">' + item.quantity + '</td>'
+                    + '<td class="py-3 pr-3 text-[13px] text-slate-500 text-right tabular-nums">' + fmtCur(pr) + '</td>'
+                    + '<td class="py-3 text-[13px] text-slate-800 text-right font-semibold tabular-nums">' + fmtCur(lt) + '</td>'
+                    + '</tr>';
+            });
+            if (!hasAny) rows = '<tr><td colspan="4" class="py-10 text-center text-[#D4B5BE] text-sm italic">No products selected yet</td></tr>';
+
+            var dRow = state.discount > 0 ? '<div class="flex justify-between text-[13px] py-1.5"><span class="text-slate-500">Discount (' + state.discount + '%)</span><span class="text-rose-500 font-medium tabular-nums">\u2212' + fmtCur(d) + '</span></div>' : '';
+            var tRow = state.tax > 0 ? '<div class="flex justify-between text-[13px] py-1.5"><span class="text-slate-500">Tax (' + state.tax + '%)</span><span class="text-slate-700 font-medium tabular-nums">' + fmtCur(t) + '</span></div>' : '';
+
+            document.getElementById('invoicePreview').innerHTML = ''
+                + '<div class="invoice-card bg-white rounded-2xl shadow-lg shadow-[#F3E8EB]/60 border-[2.5px] border-[#C28C9F] overflow-hidden">'
+                + '<div class="h-1.5 bg-[#C28C9F]"></div>'
+                + '<div class="px-7 sm:px-9 pt-7 pb-4"><div class="flex items-start justify-between"><div>'
+                + '<div class="flex items-center gap-2.5 mb-1.5"><div class="elan-emblem-sm" aria-hidden="true"><span>&Eacute;</span></div>'
+                + '<h2 class="text-[15px] font-extrabold tracking-[0.2em] text-slate-900 uppercase">\u00C9LAN HANDPAINTED</h2></div>'
+                + '<p class="text-[10px] tracking-[0.14em] text-[#C28C9F] font-medium ml-[2.55rem]" style="font-style:italic;">Where Art Meets Everyday Style</p>'
+                + '</div><div class="text-right flex-shrink-0">'
+                + '<p class="text-[12px] font-bold text-slate-800 tracking-wide" style="font-variant-numeric:tabular-nums;">' + esc(state.invoiceNumber) + '</p>'
+                + '<p class="text-[11px] text-slate-400 mt-0.5">' + state.invoiceDate + '</p>'
+                + '<p class="text-[10px] text-[#C28C9F] font-bold mt-1.5 tracking-wider">' + (state.currency === 'PKR' ? 'PKR (Rs.)' : 'USD ($)') + '</p>'
+                + '</div></div></div>'
+                + '<div class="px-7 sm:px-9"><div class="flex items-center gap-3"><div class="flex-1 h-px bg-[#F3E8EB]"></div><div class="w-1.5 h-1.5 bg-[#C28C9F] rounded-full"></div><div class="flex-1 h-px bg-[#F3E8EB]"></div></div></div>'
+                + '<div class="px-7 sm:px-9 pt-4 pb-3">'
+                + '<p class="text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.2em] mb-1.5">Bill To</p>'
+                + '<p class="text-slate-900 font-semibold text-[14px] leading-tight">' + (esc(state.clientName) || '<span class="text-[#D4B5BE] font-medium">Client name</span>') + '</p>'
+                + '<p class="text-slate-500 text-[12px] mt-0.5">' + (esc(state.clientEmail) || '<span class="text-[#D4B5BE]">email@example.com</span>') + '</p></div>'
+                + '<div class="px-7 sm:px-9"><table class="w-full"><thead>'
+                + '<tr class="border-b-2 border-[#E0CDD3]">'
+                + '<th class="pb-2.5 pr-3 text-left text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.15em]">Description</th>'
+                + '<th class="pb-2.5 pr-3 text-center text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.15em] w-11">Qty</th>'
+                + '<th class="pb-2.5 pr-3 text-right text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.15em] w-[4.5rem]">Rate</th>'
+                + '<th class="pb-2.5 text-right text-[9px] font-bold text-[#C28C9F] uppercase tracking-[0.15em] w-[5rem]">Amount</th>'
+                + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+                + '<div class="px-7 sm:px-9 pt-5 pb-5"><div class="flex justify-end"><div class="w-64 space-y-0.5">'
+                + '<div class="flex justify-between text-[13px] py-1.5"><span class="text-slate-500">Subtotal</span><span class="text-slate-700 font-medium tabular-nums">' + fmtCur(s) + '</span></div>'
+                + dRow + tRow
+                + '<div class="border-t-2 border-[#E0CDD3] pt-3 mt-2"><div class="flex justify-between items-baseline">'
+                + '<span class="text-slate-900 font-bold text-sm">Total</span>'
+                + '<span class="text-[#C28C9F] font-extrabold text-[18px] tabular-nums tracking-tight">' + fmtCur(g) + '</span>'
+                + '</div></div></div></div></div>'
+                + '<div class="px-7 sm:px-9 py-5 bg-[#FAF8F8] border-t border-[#F3E8EB]">'
+                + '<p class="text-[11px] text-[#8B6F79] text-center leading-relaxed" style="max-width:440px; margin:0 auto;">Thank you for choosing &Eacute;lan Handpainted. We hope this handcrafted piece adds a beautiful touch of art to your everyday style. Looking forward to welcoming you back soon!</p>'
+                + '</div>'
+                + '<div class="h-1.5 bg-[#C28C9F]"></div></div>';
+        }
+
+        /* ── Print Router ── */
+
+        function printInvoice() {
+            var newNum = incrementInvoiceCounter();
+            state.invoiceNumber = formatSerial(newNum);
+            renderPreview();
+            setTimeout(function () { window.print(); }, 80);
+        }
+
+        /* ── Initialize ── */
+
+        document.addEventListener('DOMContentLoaded', function () {
+            renderLineItems();
+            renderPreview();
+        });
+    </script>
+</body>
+</html>
